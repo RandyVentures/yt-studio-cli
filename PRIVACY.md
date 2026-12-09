@@ -1,9 +1,10 @@
 # Privacy policy
 
 This command-line application uses Google OAuth only when you run the optional
-`pull` command. It requests read-only access to identify your selected YouTube
+`pull` or `discover` commands. It requests read-only access to identify your selected YouTube
 channel, retrieve video titles and report metrics, and produce the CSV you
-requested. No YouTube or Google account data is sent to this project's
+requested. The optional `discover` command uses read-only OAuth to retrieve
+public search results and public discussion for the requested videos. No YouTube or Google account data is sent to this project's
 maintainers or to an AI or analytics service. The application does not collect
 telemetry or store OAuth tokens. Your OAuth client file and any exports you
 choose to keep are under your control. The offline `analyze` command makes no

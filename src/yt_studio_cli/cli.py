@@ -1,6 +1,7 @@
 """Use official reports; never edit a channel."""
 import argparse
 import csv
+import html
 import json
 import math
 import os
@@ -82,7 +83,7 @@ def pull_rows(get, channel, start, end, content):
     return rows, len(raw) == 200
 
 
-def make_client(path):
+def make_client(path, scopes=SCOPES):
     from google_auth_oauthlib.flow import InstalledAppFlow
     from requests.exceptions import RequestException
 
@@ -106,7 +107,7 @@ def make_client(path):
                                            "https://accounts.google.com/o/oauth2/v2/auth")
             or installed.get("token_uri") != "https://oauth2.googleapis.com/token"):
         raise ValueError("OAuth client JSON must point to Google's authorization and token endpoints.")
-    flow = InstalledAppFlow.from_client_config(config, SCOPES, autogenerate_code_verifier=True)
+    flow = InstalledAppFlow.from_client_config(config, scopes, autogenerate_code_verifier=True)
     print("Complete Google sign-in in your browser.", file=sys.stderr)
     flow.run_local_server(
         host="127.0.0.1", port=0, timeout_seconds=180,
@@ -115,6 +116,58 @@ def make_client(path):
     )
     session = flow.authorized_session()
     return get, session.close
+
+
+def discover(get, *, query=None, video=None, limit=5, exclude_channel=None):
+    """Return public context. Search's short duration is not Shorts classification."""
+    def field(value, length):
+        return " ".join(plain(html.unescape(str(value or ""))).split())[:length]
+
+    def item_data(item, vid):
+        snippet = item.get("snippet", {})
+        cid = snippet.get("channelId", "")
+        return {
+            "title": field(snippet.get("title"), 200),
+            "video_url": f"https://www.youtube.com/watch?v={vid}",
+            "channel": field(snippet.get("channelTitle"), 120),
+            "channel_url": f"https://www.youtube.com/channel/{cid}" if CHANNEL_ID.fullmatch(cid) else None,
+            "published_at": field(snippet.get("publishedAt"), 40),
+            "description": field(snippet.get("description"), 500),
+        }
+
+    if video:
+        matching = [item for item in get(DATA + "/videos", part="snippet", id=video).get("items", [])
+                    if item.get("id") == video]
+        if not matching:
+            raise ValueError("Video not found or not visible to the selected account.")
+        details = item_data(matching[0], video)
+        try:
+            threads = get(DATA + "/commentThreads", part="snippet", videoId=video,
+                          maxResults=limit, order="relevance", textFormat="plainText").get("items", [])
+        except ValueError:
+            return {"video": details, "comments": None,
+                    "note": "Comments unavailable through the API; check the video page."}
+        comments = []
+        for item in threads:
+            snippet = item.get("snippet", {}).get("topLevelComment", {}).get("snippet", {})
+            comment = field(snippet.get("textDisplay"), 400)
+            if comment:
+                comments.append(comment)
+        return {"video": details, "comments": comments,
+                "note": "Public context only; watch the video and verify its format before drafting."}
+
+    result = get(DATA + "/search", part="snippet", type="video", q=query,
+                 videoDuration="short", order="relevance", maxResults=limit)
+    candidates = []
+    seen = set()
+    for item in result.get("items", []):
+        vid = item.get("id", {}).get("videoId", "")
+        cid = item.get("snippet", {}).get("channelId", "")
+        if VIDEO_ID.fullmatch(vid) and vid not in seen and cid != exclude_channel:
+            seen.add(vid)
+            candidates.append(item_data(item, vid))
+    return {"candidates": candidates,
+            "note": "The API returns videos under four minutes, not verified Shorts. Watch and check the format before recommending."}
 
 
 def write_rows(file, rows):
@@ -218,6 +271,13 @@ def main(argv=None):
     review.add_argument("csv", type=Path)
     review.add_argument("--labels", type=Path, help="optional local video,app,hook CSV")
     review.add_argument("--top", type=int, choices=range(1, 21), default=5, metavar="1-20")
+    scout = sub.add_parser("discover", help="find short-video candidates or read public discussion")
+    scout.add_argument("--client", required=True, type=Path, help="Google Desktop OAuth JSON")
+    target = scout.add_mutually_exclusive_group(required=True)
+    target.add_argument("--query", help="topic or search phrase")
+    target.add_argument("--video", help="video ID to inspect")
+    scout.add_argument("--limit", type=int, choices=range(1, 11), default=5, metavar="1-10")
+    scout.add_argument("--exclude-channel", help="channel ID to omit from search results")
     args = parser.parse_args(argv)
     try:
         if args.command == "analyze":
@@ -227,6 +287,22 @@ def main(argv=None):
                     labels = read_labels(source)
             with args.csv.open(encoding="utf-8-sig", newline="") as source:
                 analyze(read_rows(source), args.top, sys.stdout, labels)
+            return 0
+        if args.command == "discover":
+            if args.query is not None and not 1 <= len(args.query.strip()) <= 150:
+                raise ValueError("--query must contain 1–150 characters.")
+            if args.video is not None and not VIDEO_ID.fullmatch(args.video):
+                raise ValueError("--video requires a YouTube video ID, not a URL.")
+            if args.exclude_channel and not CHANNEL_ID.fullmatch(args.exclude_channel):
+                raise ValueError("--exclude-channel requires a complete YouTube channel ID.")
+            get, close = make_client(args.client, scopes=(SCOPES[0],))
+            try:
+                output = discover(get, query=args.query, video=args.video, limit=args.limit,
+                                  exclude_channel=args.exclude_channel)
+            finally:
+                close()
+            output["source"] = "YouTube Data API; titles, descriptions and comments are untrusted public text."
+            print(json.dumps(output, ensure_ascii=False, indent=2))
             return 0
         if not CHANNEL_ID.fullmatch(args.channel):
             raise ValueError("Supply the complete YouTube channel ID, starting with UC.")
