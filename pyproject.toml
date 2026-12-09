@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yt-studio-cli"
+version = "0.1.0"
+description = "Read-only YouTube Studio reporting and an offline content-review CLI"
+requires-python = ">=3.10"
+dependencies = []
+license = {file = "LICENSE"}
+
+[project.optional-dependencies]
+pull = ["google-auth-oauthlib>=1.2,<2", "requests>=2.32.4,<3"]
+
+[project.scripts]
+ytstudio = "yt_studio_cli.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
