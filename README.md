@@ -15,6 +15,17 @@ ytstudio analyze examples/demo.csv
 
 Or export a **video-level** CSV from [YouTube Studio Advanced Mode](https://support.google.com/youtube/answer/9717005), using English column labels, and run `ytstudio analyze /path/to/export.csv`. Include views, engaged views, average percentage viewed, and subscribers gained where available. Use one date window per file. Filter to Shorts in Studio first if you want a Shorts-only review. Missing columns stay missing, and a Total row is ignored.
 
+## Set up with a coding agent
+
+Open this repo in your coding agent and say:
+
+> Follow [AGENTS.md](AGENTS.md) to install and test ytstudio. Help me pull a
+> read-only report for my channel, keep credentials and exports off Git, and
+> suggest one content experiment from the results. Pause for my Google consent.
+
+The [agent guide](AGENTS.md) covers the demo, Google sign-in, an offline Studio
+CSV fallback, and how to tell a successful sign-in from a successful report.
+
 ## Pull your own channel
 
 1. In a [Google Cloud project](https://console.cloud.google.com/), enable **YouTube Analytics API** and **YouTube Data API v3**.
