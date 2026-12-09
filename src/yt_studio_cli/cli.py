@@ -158,9 +158,27 @@ SECTIONS = (
 )
 
 
-def analyze(rows, top, file):
+def read_labels(file):
+    reader = csv.DictReader(file)
+    if not {"video", "app", "hook"} <= set(reader.fieldnames or []):
+        raise ValueError("Labels CSV needs video,app,hook columns.")
+    labels = {}
+    for row in reader:
+        video = (row.get("video") or "").strip()
+        if not VIDEO_ID.fullmatch(video) or video in labels:
+            raise ValueError("Labels must have distinct valid YouTube video IDs.")
+        labels[video] = tuple(plain(row.get(k) or "").strip() for k in ("app", "hook"))
+    return labels
+
+
+def analyze(rows, top, file, labels=None):
     print("Source: YouTube metrics as supplied in the CSV. Experiment prompts are editorial suggestions, not predictions.", file=file)
     print("Compare similar lengths, formats, traffic and time since publishing; this report does not establish causation.", file=file)
+    labels = labels or {}
+    if labels:
+        missing = sorted(labels.keys() - {r["video"] for r in rows})
+        if missing:
+            print("Labeled videos not reported (not zero): " + ", ".join(missing), file=file)
     if not rows:
         print("No video rows are available for this window. Missing data is not zero.", file=file)
         return
@@ -177,7 +195,9 @@ def analyze(rows, top, file):
             if title.startswith("'") and title[1:2] in ("=", "+", "-", "@"):
                 title = title[1:]
             suffix = "%" if key == "averageViewPercentage" else ""
-            print(f"  {value:,.12g}{suffix}  {r['video']}  {title}".rstrip(), file=file)
+            tags = " / ".join(tag for tag in labels.get(r["video"], ()) if tag)
+            local = f"  [local: {tags}]" if tags else ""
+            print(f"  {value:,.12g}{suffix}  {r['video']}  {title}{local}".rstrip(), file=file)
         if any(value > 0 for value, _ in ranked):
             print("  Try next: " + prompt, file=file)
 
@@ -194,12 +214,17 @@ def main(argv=None):
     pull.add_argument("--out", type=Path, help="new CSV file; default stdout")
     review = sub.add_parser("analyze", help="rank native metrics and suggest content experiments")
     review.add_argument("csv", type=Path)
+    review.add_argument("--labels", type=Path, help="optional local video,app,hook CSV")
     review.add_argument("--top", type=int, choices=range(1, 21), default=5, metavar="1-20")
     args = parser.parse_args(argv)
     try:
         if args.command == "analyze":
+            labels = None
+            if args.labels:
+                with args.labels.open(encoding="utf-8-sig", newline="") as source:
+                    labels = read_labels(source)
             with args.csv.open(encoding="utf-8-sig", newline="") as source:
-                analyze(read_rows(source), args.top, sys.stdout)
+                analyze(read_rows(source), args.top, sys.stdout, labels)
             return 0
         if not CHANNEL_ID.fullmatch(args.channel):
             raise ValueError("Supply the complete YouTube channel ID, starting with UC.")

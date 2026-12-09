@@ -89,6 +89,14 @@ class TestCLI(unittest.TestCase):
             cli.date_window(2, self.end, self.end)
         self.assertEqual(cli.date_window(7, self.end, date(2026, 1, 8)), (self.start, self.end))
 
+    def test_label_join_and_missing_reports(self):
+        labels = cli.read_labels(io.StringIO("video,app,hook\nDemoVideo01,Demo,Reveal\nDemoVideo02,Demo,Walkthrough\n"))
+        rows = cli.read_rows(io.StringIO("video,views\nDemoVideo01,25\n"))
+        output = io.StringIO()
+        cli.analyze(rows, 5, output, labels)
+        self.assertIn("[local: Demo / Reveal]", output.getvalue())
+        self.assertIn("Labeled videos not reported (not zero): DemoVideo02", output.getvalue())
+
     def test_empty_report_is_not_zero(self):
         output = io.StringIO()
         cli.analyze([], 5, output)

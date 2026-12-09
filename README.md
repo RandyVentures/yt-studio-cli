@@ -33,6 +33,12 @@ The default pulls Shorts. Use `--content all` for other formats too, or `--end Y
 
 ## How to use the review
 
+For a publishing ledger, export a local labels CSV with the columns
+`video,app,hook` (one video ID per row). Run
+`ytstudio analyze report.csv --labels labels.csv`. Labels are joined by
+video ID and shown as local annotations. Labeled videos absent from the
+report are explicitly listed as not reported, never as zero.
+
 - **Engaged views:** find an opening worth repeating with a genuinely new example.
 - **Average percentage viewed:** compare clips of similar length and reach; look for a tighter edit. Loops can put this metric above 100%.
 - **Subscribers gained:** look for a topic people want more of. These are channel subscriptions, not purchases or app installs.
