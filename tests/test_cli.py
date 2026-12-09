@@ -19,16 +19,16 @@ class TestCLI(unittest.TestCase):
             self.assertEqual(params, {"part": "id", "mine": "true"})
             return {"items": [{"id": self.channel}]}
         if url == cli.REPORTS:
-            self.assertEqual(params["ids"], "channel==" + self.channel)
-            self.assertEqual(params["dimensions"], "video,creatorContentType")
+            self.assertEqual(params["ids"], "channel==MINE")
+            self.assertEqual(params["dimensions"], "video")
+            self.assertEqual(params.get("filters"), "creatorContentType==shorts")
             self.assertEqual(params["metrics"], ",".join(cli.METRICS))
             self.assertEqual(params["sort"], "-views")
             self.assertEqual(params["maxResults"], 200)
-            columns = ("video", "creatorContentType", *cli.METRICS)
+            columns = ("video", *cli.METRICS)
             return {"columnHeaders": [{"name": k} for k in columns], "rows": [
-                ["DemoVideo01", "SHORTS", 10, 3, 80, 1],
-                ["DemoVideo02", "videoOnDemand", 80, 30, 40, 2],
-                ["DemoVideo03", "shorts", 100, 40, 120, None],
+                ["DemoVideo01", 10, 3, 80, 1],
+                ["DemoVideo03", 100, 40, 120, None],
             ]}
         self.assertEqual(url, cli.DATA + "/videos")
         return {"items": [
@@ -40,6 +40,7 @@ class TestCLI(unittest.TestCase):
         rows, capped = cli.pull_rows(self.mock_api, self.channel, self.start, self.end, "shorts")
         self.assertFalse(capped)
         self.assertEqual([r["video"] for r in rows], ["DemoVideo01", "DemoVideo03"])
+        self.assertEqual(rows[0]["creatorContentType"], "shorts")
         self.assertEqual(rows[0]["title"], "'=Demo")
         self.assertEqual(rows[1]["title"], "")
         self.assertIsNone(rows[1]["subscribersGained"])

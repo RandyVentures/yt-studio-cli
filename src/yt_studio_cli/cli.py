@@ -54,20 +54,22 @@ def pull_rows(get, channel, start, end, content):
     items = get(DATA + "/channels", part="id", mine="true").get("items", [])
     if [item.get("id") for item in items] != [channel]:
         raise ValueError("The signed-in YouTube channel does not match --channel. Select the intended channel and retry.")
+    filters = {"filters": "creatorContentType==shorts"} if content == "shorts" else {}
     response = get(
-        REPORTS, ids="channel==" + channel, startDate=start.isoformat(),
-        endDate=end.isoformat(), dimensions="video,creatorContentType",
-        metrics=",".join(METRICS), sort="-views", maxResults=200,
+        REPORTS, ids="channel==MINE", startDate=start.isoformat(),
+        endDate=end.isoformat(), dimensions="video",
+        metrics=",".join(METRICS), sort="-views", maxResults=200, **filters,
     )
     columns = [c["name"] for c in response.get("columnHeaders", [])]
     raw = response.get("rows", [])
-    if raw and not (set(FIELDS) - {"title"}) <= set(columns):
+    if raw and not {"video", *METRICS} <= set(columns):
         raise ValueError("Unexpected YouTube report columns.")
     if any(len(values) != len(columns) for values in raw):
         raise ValueError("Unexpected YouTube report row length.")
     rows = [dict(zip(columns, values)) for values in raw]
-    short = lambda r: str(r["creatorContentType"]).lower() == "shorts"
-    rows = [r for r in rows if VIDEO_ID.fullmatch(str(r["video"])) and (content == "all" or short(r))]
+    rows = [r for r in rows if VIDEO_ID.fullmatch(str(r["video"]))]
+    for row in rows:
+        row["creatorContentType"] = "shorts" if content == "shorts" else ""
     ids = list(dict.fromkeys(r["video"] for r in rows))
     titles = {}
     for i in range(0, len(ids), 50):
@@ -244,7 +246,7 @@ def main(argv=None):
             write_rows(sys.stdout, rows)
         print(f"Requested {start} to {end} (Pacific), {len(rows)} reported rows. Recent data may lag.", file=sys.stderr)
         if capped:
-            print("Hit the 200-row API limit before filtering. Shorten the window for more coverage.", file=sys.stderr)
+            print("Hit the 200-row API limit. Shorten the window for more coverage.", file=sys.stderr)
         return 0
     except ModuleNotFoundError:
         print("Install the pull extra: python -m pip install '.[pull]'", file=sys.stderr)

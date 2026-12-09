@@ -29,7 +29,7 @@ ytstudio analyze "$HOME/shorts-report.csv" --top 3
 
 Choose the intended YouTube channel in Google's browser flow. The CLI checks the authorized channel ID before requesting analytics. It requests only `youtube.readonly` and `yt-analytics.readonly`, never write or revenue scopes, and does not persist access or refresh tokens. Interactive sign-in is needed for each pull. The CSV created with `--out` is local, owner-readable/writable, and never overwritten. If you redirect stdout instead, your shell controls file permissions.
 
-The default pulls Shorts. Use `--content all` for other formats too, or `--end YYYY-MM-DD` for a historical interval. Dates are inclusive Pacific calendar days; these are not exact first-72-hour snapshots. The API's top-video report is capped at 200 rows across content types before filtering to Shorts and may omit the newest days. Use shorter date windows if the cap is reached. Missing video rows are not zero. This is not a full Studio export or a keyword-volume estimator.
+The default pulls Shorts. Use `--content all` for other formats too, or `--end YYYY-MM-DD` for a historical interval. Dates are inclusive Pacific calendar days; these are not exact first-72-hour snapshots. The API's top-video report is capped at 200 rows per query and may omit the newest days. Shorts mode filters on YouTube's side. Use shorter date windows if the cap is reached. Missing video rows are not zero. This is not a full Studio export or a keyword-volume estimator.
 
 ## How to use the review
 
